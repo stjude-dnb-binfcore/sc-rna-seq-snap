@@ -99,10 +99,7 @@ echo "==> Using static WDL: ${WORKFLOW}"
 
 if [[ "${DRY_RUN}" -eq 0 ]]; then
   send_workflow_email "[daedalus] pipeline: submit started" \
-    "Daedalus launch started at $(date -Is)
-Project: ${DAEDALUS_ROOT}
-Preprocessing: run_fastqc=${RUN_FASTQC} run_cellranger=${RUN_CELLRANGER}
-Downstream (Sprocket): enabled=$([[ "${DOWNSTREAM_ENABLED}" -eq 1 ]] && echo true || echo false)"
+    "Daedalus launch started at $(date -Is). Project: ${DAEDALUS_ROOT}. Preprocessing: run_fastqc=${RUN_FASTQC} run_cellranger=${RUN_CELLRANGER}. Downstream Sprocket enabled: $([[ "${DOWNSTREAM_ENABLED}" -eq 1 ]] && echo true || echo false)."
 fi
 
 if [[ "${RUN_FASTQC}" == "TRUE" || "${RUN_CELLRANGER}" == "TRUE" ]]; then
@@ -125,8 +122,7 @@ if [[ "${RUN_FASTQC}" == "TRUE" || "${RUN_CELLRANGER}" == "TRUE" ]]; then
       fi
       echo "==> Cell Ranger complete"
       send_workflow_email "[daedalus] Cell Ranger: complete" \
-        "Cell Ranger LSF chain finished at $(date -Is). Planning downstream resources and Sprocket submit next.
-Project: ${DAEDALUS_ROOT}"
+        "Cell Ranger LSF chain finished at $(date -Is). Planning downstream resources and Sprocket submit next. Project: ${DAEDALUS_ROOT}"
       DATA_DIR="$(daedalus_yaml_get data_dir 2>/dev/null || true)"
       if [[ -z "${DATA_DIR}" ]] || ! compgen -G "${DATA_DIR}/*/outs/metrics_summary.csv" >/dev/null 2>&1; then
         echo "Cell Ranger waiter finished but no metrics_summary.csv under data_dir:" >&2
@@ -142,10 +138,13 @@ if [[ "${DOWNSTREAM_ENABLED}" -eq 0 ]]; then
   if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "Dry run complete (no downstream modules enabled in workflow_profile)."
   else
+    if [[ "${RUN_CELLRANGER}" == "TRUE" ]]; then
+      echo "WARN: run_cellranger ran but no workflow_profile.run_* downstream module read as TRUE." >&2
+      echo "WARN: Check module load R and project_parameters.Config.yaml workflow_profile." >&2
+    fi
     echo "Preprocessing submitted; no downstream modules enabled in workflow_profile."
     send_workflow_email "[daedalus] pipeline: preprocessing only" \
-      "Preprocessing jobs submitted at $(date -Is). No downstream Sprocket modules enabled in workflow_profile.
-Project: ${DAEDALUS_ROOT}"
+      "Preprocessing jobs submitted at $(date -Is). No downstream Sprocket modules enabled. Project: ${DAEDALUS_ROOT}"
   fi
   exit 0
 fi
