@@ -25,6 +25,8 @@ yaml <- read_yaml(text = paste(config_lines, collapse = "\n"))
 
 # Set up directories and paths to root_dir and analysis_dir
 root_dir <- yaml$root_dir
+PROJECT_NAME = yaml$PROJECT_NAME
+
 analysis_dir <- file.path(root_dir, "analyses", "project-updates")
 
 is_yes_param <- function(x) {
@@ -46,47 +48,6 @@ if (include_de_go_project_updates && file.exists(dego_config_util)) {
   dego_mode_project_updates <- "global_interaction"
 }
 
-report_params <- list(
-  cellranger_parameters = yaml$cellranger_parameters,
-  root_dir = yaml$root_dir,
-  metadata_dir = yaml$metadata_dir,
-  metadata_file = yaml$metadata_file,
-  results_filepath = yaml$results_filepath,
-  mac_results_filepath = yaml$mac_results_filepath,
-  cohort_value = yaml$cohort_value,
-  genome_reference = yaml$genome_name,
-  min_genes = yaml$min_genes,
-  min_count = yaml$min_count,
-  mtDNA_pct_default = yaml$mtDNA_pct_default,
-  resolution_clustering_module = yaml$resolution_clustering_module,
-  resolution_values = yaml$resolution_list_default_clustering_module,
-  resolution_list_find_markers = yaml$resolution_list_find_markers,
-  n_value_find_markers = yaml$n_value_find_markers,
-  method_annotation_module = yaml$method_annotation_module,
-  annotation_file1 = yaml$gene_markers_file_name_annotation_module,
-  annotation_file2 = yaml$reference_file_name_annotation_module,
-  integration_method = yaml$integration_method_clustering_module,
-  include_de_go_analysis_project_updates_module = if (include_de_go_project_updates) "YES" else "NO",
-  include_de_go_project_updates = include_de_go_project_updates,
-  dego_condition_comparison_mode = dego_mode_project_updates,
-  cell_type_label_go_module = yaml$cell_type_label_go_module,
-  min_cells_per_group_dego_module = yaml$min_cells_per_group_dego_module,
-  condition_value1 = yaml$condition_value1,
-  condition_value2 = yaml$condition_value2,
-  condition_value3 = yaml$condition_value3,
-  PROJECT_NAME = yaml$PROJECT_NAME,
-  PI_NAME = yaml$PI_NAME,
-  TASK_ID = yaml$TASK_ID,
-  PROJECT_LEAD_NAME = yaml$PROJECT_LEAD_NAME,
-  DEPARTMENT = yaml$DEPARTMENT,
-  LEAD_ANALYSTS = yaml$LEAD_ANALYSTS,
-  GROUP_LEAD = yaml$GROUP_LEAD,
-  CONTACT_EMAIL = yaml$CONTACT_EMAIL,
-  PIPELINE = yaml$PIPELINE,
-  START_DATE = yaml$START_DATE,
-  COMPLETION_DATE = yaml$COMPLETION_DATE
-)
-
 #################################################################################
 # Create reports_dir
 results_dir <- file.path(analysis_dir, "reports")
@@ -98,6 +59,45 @@ output_file <- file.path(results_dir, glue::glue("Updates-{yaml$PROJECT_NAME}-{S
 
 
 # Render the R Markdown file
-render("01-generate-project-report.Rmd", output_file = output_file, params = report_params)
+rmarkdown::render("01-generate-project-report.Rmd", 
+                  output_file = output_file,  
+                  params = list(cellranger_parameters = yaml$cellranger_parameters,
+                                root_dir = yaml$root_dir,
+                                metadata_dir = yaml$metadata_dir,
+                                metadata_file = yaml$metadata_file,
+                                results_filepath = yaml$results_filepath,
+                                mac_results_filepath = yaml$mac_results_filepath,
+                                cohort_value = yaml$cohort_value,
+                                genome_reference = yaml$genome_name,
+                                min_genes = yaml$min_genes,
+                                min_count = yaml$min_count,
+                                mtDNA_pct_default = yaml$mtDNA_pct_default,
+                                resolution_clustering_module = yaml$resolution_clustering_module,
+                                resolution_values = yaml$resolution_list_default_clustering_module,
+                                resolution_list_find_markers = yaml$resolution_list_find_markers,
+                                n_value_find_markers = yaml$n_value_find_markers,
+                                method_annotation_module = yaml$method_annotation_module,
+                                annotation_file1 = yaml$gene_markers_file_name_annotation_module,
+                                annotation_file2 = yaml$reference_file_name_annotation_module,
+                                integration_method = yaml$integration_method_clustering_module,
+                                include_de_go_analysis_project_updates_module = if (include_de_go_project_updates) "YES" else "NO",
+                                include_de_go_project_updates = include_de_go_project_updates,
+                                dego_condition_comparison_mode = dego_mode_project_updates,
+                                cell_type_label_go_module = yaml$cell_type_label_go_module,
+                                min_cells_per_group_dego_module = yaml$min_cells_per_group_dego_module,
+                                condition_value1 = yaml$condition_value1,
+                                condition_value2 = yaml$condition_value2,
+                                condition_value3 = yaml$condition_value3,
+                                PROJECT_NAME = yaml$PROJECT_NAME,
+                                PI_NAME = yaml$PI_NAME,
+                                TASK_ID = yaml$TASK_ID,
+                                PROJECT_LEAD_NAME = yaml$PROJECT_LEAD_NAME,
+                                DEPARTMENT = yaml$DEPARTMENT,
+                                LEAD_ANALYSTS = yaml$LEAD_ANALYSTS,
+                                GROUP_LEAD = yaml$GROUP_LEAD,
+                                CONTACT_EMAIL = yaml$CONTACT_EMAIL,
+                                PIPELINE = yaml$PIPELINE,
+                                START_DATE = yaml$START_DATE,
+                                COMPLETION_DATE = yaml$COMPLETION_DATE))
 #################################################################################
 
