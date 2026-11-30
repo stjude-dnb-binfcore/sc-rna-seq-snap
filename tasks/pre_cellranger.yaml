@@ -57,6 +57,9 @@ estimate_downstream_resources:
         - '"contamination_memory_gb":\s*116\b'
         - '"cell_types_memory_gb":\s*77\b'
         - '"de_go_memory_gb":\s*39\b'
+        - '"biological_validation_cpu":\s*2\b'
+        - '"biological_validation_memory_gb":\s*29\b'
+        - '"launcher_memory_gb":\s*10\b'
 
   - name: summed_cells_cross_scaling_boundary
     tags: [unit, resources]
@@ -80,6 +83,7 @@ estimate_downstream_resources:
         - '"contamination_memory_gb":\s*144\b'
         - '"cell_types_memory_gb":\s*96\b'
         - '"de_go_memory_gb":\s*48\b'
+        - '"biological_validation_memory_gb":\s*48\b'
 
   - name: five_samples_increase_upstream_cpu
     tags: [unit, resources]

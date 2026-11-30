@@ -53,9 +53,18 @@ checks and file-existence checks, but **skips** steps that load Seurat objects (
 and integrated **`ncol`**, cluster metadata, cross-step cell counts).
 
 When **Seurat** or **SeuratObject** is installed, the script **loads** upstream,
-integrative, cluster, and cell-type RDS files. Use an **interactive node** (or
-`daedalus-apptainer-rscript.sh` as above) with **enough memory for the largest
-object**—avoid login nodes for full validation.
+integrative, cluster, and cell-type RDS files.
+
+### LSF resources (automatic)
+
+With `workflow_profile.run_biological_validation: true`, `scripts/estimate-daedalus-downstream-resources.R`
+scales **`biological_validation_cpu`** / **`biological_validation_memory_gb`** from sample
+and cell counts (same baseline as other modules: 8 × 50k cells). After Sprocket finishes,
+`launch-daedalus-sprocket.sh` submits **`scripts/submit-biological-validation-lsf.sh`**
+so validation does not run inside the lightweight launcher job.
+
+Manual run on an interactive node: use at least the estimated
+`biological_validation_memory_gb` from `inputs/generated_downstream.json` (`resource_estimate`).
 
 ## Disable
 

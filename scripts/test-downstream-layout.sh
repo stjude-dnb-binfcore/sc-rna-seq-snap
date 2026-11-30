@@ -14,6 +14,7 @@ required=(
   scripts/launch-daedalus-sprocket.sh
   scripts/launch-daedalus-preprocessing-lsf.sh
   scripts/submit-daedalus-launcher.lsf
+  scripts/submit-biological-validation-lsf.sh
   scripts/daedalus-read-config.sh
   scripts/collect-resource-usage.sh
   scripts/extract-resource-usage.sh

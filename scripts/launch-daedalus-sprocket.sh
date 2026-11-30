@@ -243,13 +243,26 @@ if [[ "${RUN_EXIT}" -eq 0 && "${DOWNSTREAM_ENABLED}" -eq 1 ]]; then
       "Biological output validation started at $(date -Is)
 Project: ${DAEDALUS_ROOT}
 Report (when finished): ${VALIDATION_JSON}"
-    mkdir -p "${DAEDALUS_ROOT}/out/validation"
+    VALIDATION_SUBMIT="${SCRIPT_DIR}/submit-biological-validation-lsf.sh"
     set +e
-    bash "${SCRIPT_DIR}/daedalus-apptainer-rscript.sh" --daedalus-root "${DAEDALUS_ROOT}" -- \
-      "${SCRIPT_DIR}/daedalus_validate_outputs.R" \
-      --daedalus-root "${DAEDALUS_ROOT}" \
-      --json "${VALIDATION_JSON}"
-    VALIDATION_EXIT=$?
+    if command -v bsub >/dev/null 2>&1 && [[ -f "${VALIDATION_SUBMIT}" ]]; then
+      VAL_MEM_GB="$(Rscript --vanilla -e "
+        if (!requireNamespace('jsonlite', quietly = TRUE)) quit(status = 1)
+        p <- jsonlite::fromJSON('${GENERATED}')
+        cat(p\$resource_estimate\$biological_validation_memory_gb)
+      " 2>/dev/null || true)"
+      echo "  LSF resources (from estimate): ${VAL_MEM_GB:-unknown} GB"
+      bash "${VALIDATION_SUBMIT}" --daedalus-root "${DAEDALUS_ROOT}" --wait
+      VALIDATION_EXIT=$?
+    else
+      echo "WARN: bsub unavailable; running biological validation inline (needs enough RAM for Seurat RDS)." >&2
+      mkdir -p "${DAEDALUS_ROOT}/out/validation"
+      bash "${SCRIPT_DIR}/daedalus-apptainer-rscript.sh" --daedalus-root "${DAEDALUS_ROOT}" -- \
+        "${SCRIPT_DIR}/daedalus_validate_outputs.R" \
+        --daedalus-root "${DAEDALUS_ROOT}" \
+        --json "${VALIDATION_JSON}"
+      VALIDATION_EXIT=$?
+    fi
     set -e
     if [[ "${VALIDATION_EXIT}" -ne 0 ]]; then
       send_workflow_email "[daedalus] biological validation: failed" \

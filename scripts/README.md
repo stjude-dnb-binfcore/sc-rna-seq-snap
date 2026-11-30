@@ -211,6 +211,7 @@ Regenerated on each launch:
 | `launch-daedalus-sprocket.sh` | Main orchestrator (estimate → render config → check → validate → run → resource report) |
 | `launch-daedalus-preprocessing-lsf.sh` | Optional FastQC and Cell Ranger via static LSF (`run_fastqc` / `run_cellranger`) |
 | `submit-daedalus-launcher.lsf` | LSF wrapper for long runs — [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs) |
+| `submit-biological-validation-lsf.sh` | Scaled LSF job for post-Sprocket validation (`run_biological_validation`) |
 | `estimate-daedalus-downstream-resources.R` | Cell Ranger metrics → pre-launch YAML/JSON |
 | `render-sprocket-config.sh` | Writes `inputs/sprocket.generated.toml` |
 | `monitor-daedalus-task-emails.sh` | Per-module start/complete emails while Sprocket runs |
@@ -356,6 +357,10 @@ LSF killed the job because **resident memory exceeded the requested limit** for 
 | DE / GO | `de_go_memory_gb` | `32 + 8 × (cell_scale − 1)` |
 | R Shiny | `rshiny_memory_gb` | fixed `30` |
 | Project updates | `project_updates_memory_gb` | fixed `4` |
+| Biological validation (post-Sprocket) | `biological_validation_memory_gb` | `24 + 16 × (cell_scale − 1)` |
+| Launcher (Sprocket driver only) | `launcher_memory_gb` | fixed `8` |
+
+Post-run biological validation uses **`generated_downstream.json`** and `submit-biological-validation-lsf.sh`, not the launcher job’s memory slot.
 
 To increase headroom globally, change **`LSF_MEMORY_HEADROOM`** in the R script and the **`1.2`** multiplier in the WDL task (both places).
 

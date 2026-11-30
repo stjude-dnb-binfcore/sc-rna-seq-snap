@@ -7,6 +7,11 @@
 #   module load sprocket R singularity   # on the submit host, before bsub
 #   bsub scripts/submit-daedalus-launcher.lsf
 #
+# Memory: orchestration only (Sprocket driver). Post-run biological validation is submitted
+# as a separate LSF job with scaled resources (see submit-biological-validation-lsf.sh).
+# Re-run launch once so inputs/generated_downstream.json includes launcher_memory_gb, then
+# override if needed, e.g. bsub -R "rusage[mem=10GB]" scripts/submit-daedalus-launcher.lsf
+#
 # Optional overrides on the bsub command line (examples):
 #   bsub -q long -W 120:00 scripts/submit-daedalus-launcher.lsf
 #   bsub -P myaccount scripts/submit-daedalus-launcher.lsf
@@ -18,7 +23,7 @@
 #BSUB -q standard
 #BSUB -n 1
 #BSUB -W 72:00
-#BSUB -R "rusage[mem=8000]"
+#BSUB -R "rusage[mem=10GB]"
 #BSUB -cwd "."
 #BSUB -oo daedalus-launch.log
 #BSUB -eo daedalus-launch.err
