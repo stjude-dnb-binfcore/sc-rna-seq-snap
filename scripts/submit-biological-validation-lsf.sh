@@ -134,12 +134,15 @@ if [[ ! -f "${VALIDATION_JSON}" ]]; then
   exit 1
 fi
 
-VALIDATION_EXIT="$(Rscript --vanilla -e "
+VALIDATION_EXIT=0
+set +e
+Rscript --vanilla -e "
   if (!requireNamespace('jsonlite', quietly = TRUE)) quit(status = 2)
   p <- jsonlite::fromJSON('${VALIDATION_JSON}')
   errs <- p[['errors']]
   n <- if (is.null(errs)) 0L else length(errs)
   quit(status = if (n > 0L) 1L else 0L)
-" || true)"
-VALIDATION_EXIT="${VALIDATION_EXIT:-1}"
+"
+VALIDATION_EXIT=$?
+set -e
 exit "${VALIDATION_EXIT}"
