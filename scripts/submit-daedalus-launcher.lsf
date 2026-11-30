@@ -9,12 +9,11 @@
 #
 # Memory: orchestration only (Sprocket driver). Post-run biological validation is submitted
 # as a separate LSF job with scaled resources (see submit-biological-validation-lsf.sh).
-# Re-run launch once so inputs/generated_downstream.json includes launcher_memory_gb, then
-# override if needed, e.g. bsub -R "rusage[mem=10GB]" scripts/submit-daedalus-launcher.lsf
+# Full pipeline or validation-only: same job (launch-daedalus-downstream.sh --submit).
+# Validation-only is detected when only run_biological_validation is true in YAML.
 #
-# Optional overrides on the bsub command line (examples):
-#   bsub -q long -W 120:00 scripts/submit-daedalus-launcher.lsf
-#   bsub -P myaccount scripts/submit-daedalus-launcher.lsf
+# If HPCF ignores #BSUB memory and defaults to 2.5 GB, use:
+#   bash scripts/submit-daedalus-launcher.sh
 #
 # Logs: daedalus-launch.log / daedalus-launch.err in the project root (-cwd .).
 # Monitor: bjobs -J daedalus-launcher && tail -f daedalus-launch.log
@@ -23,7 +22,9 @@
 #BSUB -q standard
 #BSUB -n 1
 #BSUB -W 72:00
-#BSUB -R "rusage[mem=10GB]"
+# HPCF: use megabytes (not GB suffix) or submit via scripts/submit-daedalus-launcher.sh
+#BSUB -M 10240
+#BSUB -R "rusage[mem=10240] span[hosts=1]"
 #BSUB -cwd "."
 #BSUB -oo daedalus-launch.log
 #BSUB -eo daedalus-launch.err
@@ -33,12 +34,20 @@ set -euo pipefail
 export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
 
 if type module >/dev/null 2>&1; then
-  module load sprocket R singularity
+  module load R singularity
+  # shellcheck source=daedalus-read-config.sh
+  source "${BASH_SOURCE[0]%/*}/daedalus-read-config.sh"
+  export DAEDALUS_ROOT="$(pwd)"
+  if daedalus_any_downstream_module_enabled; then
+    module load sprocket
+  fi
 fi
 
-if ! command -v sprocket >/dev/null 2>&1; then
-  echo "ERROR: sprocket not found after module load. Load modules before bsub or fix module path." >&2
-  exit 1
+if daedalus_any_downstream_module_enabled 2>/dev/null; then
+  if ! command -v sprocket >/dev/null 2>&1; then
+    echo "ERROR: sprocket not found (downstream modules enabled). module load sprocket" >&2
+    exit 1
+  fi
 fi
 
 if [[ ! -f launch-daedalus-downstream.sh ]]; then

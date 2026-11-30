@@ -21,6 +21,26 @@ start, pass (`[daedalus] biological validation: completed`), or failure. The dow
 
 Warnings (e.g. aggressive filtering) do not fail the run unless you pass `--strict`.
 
+## Validation-only (same launcher as the full pipeline)
+
+After outputs exist, set `run_upstream` … `run_project_updates` to **`false`**, keep
+**`run_biological_validation: true`**, and turn **`true`** only on `run_*` flags for modules
+you want checked.
+
+```bash
+module load R                    # dry-run
+bash launch-daedalus-downstream.sh
+
+module load R singularity        # submit (add sprocket if you run full pipeline later)
+bsub scripts/submit-daedalus-launcher.lsf
+```
+
+The launcher auto-detects validation-only from YAML (no extra flags). Validation runs in its
+own LSF job sized from `biological_validation_*` in `inputs/generated_downstream.json`.
+
+Optional: `bash launch-daedalus-downstream.sh --validation-only` skips Sprocket even when other
+`run_*` toggles are still `true` in YAML.
+
 ## Manual run
 
 ```bash

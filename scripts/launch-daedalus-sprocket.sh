@@ -6,7 +6,7 @@ export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
 # Launch the static daedalus_from_cellranger workflow (upstream onwards) via Sprocket.
 #
 # Usage:
-#   bash scripts/launch-daedalus-sprocket.sh [--daedalus-root PATH] [--no-update-yaml] [--yaml-in-place] [--dry-run] [--no-resource-report]
+#   bash scripts/launch-daedalus-sprocket.sh [--daedalus-root PATH] [--validation-only] [--no-update-yaml] [--yaml-in-place] [--dry-run] [--no-resource-report]
 #
 # Sprocket call caching is always disabled so each launch runs the selected modules.
 #
@@ -22,10 +22,12 @@ YAML_IN_PLACE=0
 DRY_RUN=0
 COLLECT_RESOURCES=1
 INPUTS=""
+VALIDATION_ONLY=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --daedalus-root) DAEDALUS_ROOT="$2"; shift 2 ;;
+    --validation-only) VALIDATION_ONLY=1; shift ;;
     --inputs) INPUTS="$2"; shift 2 ;;
     --update-yaml) UPDATE_YAML=1; shift ;;
     --no-update-yaml) UPDATE_YAML=0; shift ;;
@@ -57,16 +59,6 @@ if [[ ! -f "${WORKFLOW}" ]]; then
   exit 1
 fi
 
-if ! command -v sprocket >/dev/null 2>&1; then
-  echo "sprocket not found. On St. Jude HPC: module load sprocket"
-  exit 1
-fi
-
-if ! command -v apptainer >/dev/null 2>&1 && ! command -v singularity >/dev/null 2>&1; then
-  echo "apptainer/singularity not found. On St. Jude HPC: module load singularity"
-  exit 1
-fi
-
 UPDATE_FLAG=()
 [[ "${UPDATE_YAML}" -eq 1 ]] && UPDATE_FLAG=(--update-yaml)
 [[ "${YAML_IN_PLACE}" -eq 1 ]] && UPDATE_FLAG+=(--yaml-in-place)
@@ -82,6 +74,32 @@ DOWNSTREAM_ENABLED=0
 if daedalus_any_downstream_module_enabled; then
   DOWNSTREAM_ENABLED=1
 fi
+RUN_BIOLOGICAL_VALIDATION="$(daedalus_yaml_workflow_toggle run_biological_validation)"
+if [[ "${VALIDATION_ONLY}" -eq 0 ]] && daedalus_validation_only_mode; then
+  VALIDATION_ONLY=1
+fi
+if [[ "${VALIDATION_ONLY}" -eq 1 && "${RUN_BIOLOGICAL_VALIDATION}" != "TRUE" ]]; then
+  echo "ERROR: --validation-only (or validation-only workflow_profile) requires run_biological_validation: true" >&2
+  exit 1
+fi
+
+if [[ "${VALIDATION_ONLY}" -eq 0 ]]; then
+  if ! command -v sprocket >/dev/null 2>&1; then
+    echo "sprocket not found. On St. Jude HPC: module load sprocket"
+    exit 1
+  fi
+fi
+
+NEED_CONTAINER=1
+if [[ "${VALIDATION_ONLY}" -eq 1 && "${DRY_RUN}" -eq 1 ]]; then
+  NEED_CONTAINER=0
+fi
+if [[ "${NEED_CONTAINER}" -eq 1 ]]; then
+  if ! command -v apptainer >/dev/null 2>&1 && ! command -v singularity >/dev/null 2>&1; then
+    echo "apptainer/singularity not found. On St. Jude HPC: module load singularity"
+    exit 1
+  fi
+fi
 
 NOTIFY_EMAIL="$(daedalus_yaml_get CONTACT_EMAIL 2>/dev/null || true)"
 if [[ -z "${NOTIFY_EMAIL}" ]]; then
@@ -94,6 +112,88 @@ send_workflow_email() {
   local body="$2"
   bash "${NOTIFY_SCRIPT}" --to "${NOTIFY_EMAIL}" --subject "${subject}" --body "${body}" || true
 }
+
+run_biological_validation_step() {
+  echo "==> Biological validation (output consistency checks)"
+  local validation_json="${DAEDALUS_ROOT}/out/validation/biological_validation.json"
+  send_workflow_email "[daedalus] biological validation: started" \
+    "Biological output validation started at $(date -Is)
+Project: ${DAEDALUS_ROOT}
+Report (when finished): ${validation_json}"
+  local validation_submit="${SCRIPT_DIR}/submit-biological-validation-lsf.sh"
+  local validation_exit=0
+  set +e
+  if command -v bsub >/dev/null 2>&1 && [[ -f "${validation_submit}" ]]; then
+    local val_mem_gb
+    val_mem_gb="$(Rscript --vanilla -e "
+      if (!requireNamespace('jsonlite', quietly = TRUE)) quit(status = 1)
+      p <- jsonlite::fromJSON('${GENERATED}')
+      cat(p\$resource_estimate\$biological_validation_memory_gb)
+    " 2>/dev/null || true)"
+    echo "  LSF resources (from estimate): ${val_mem_gb:-unknown} GB"
+    bash "${validation_submit}" --daedalus-root "${DAEDALUS_ROOT}" --wait
+    validation_exit=$?
+  else
+    echo "WARN: bsub unavailable; running biological validation inline (needs enough RAM for Seurat RDS)." >&2
+    mkdir -p "${DAEDALUS_ROOT}/out/validation"
+    bash "${SCRIPT_DIR}/daedalus-apptainer-rscript.sh" --daedalus-root "${DAEDALUS_ROOT}" -- \
+      "${SCRIPT_DIR}/daedalus_validate_outputs.R" \
+      --daedalus-root "${DAEDALUS_ROOT}" \
+      --json "${validation_json}"
+    validation_exit=$?
+  fi
+  set -e
+  if [[ "${validation_exit}" -ne 0 ]]; then
+    send_workflow_email "[daedalus] biological validation: failed" \
+      "Biological validation reported errors at $(date -Is)
+Project: ${DAEDALUS_ROOT}
+Report: ${validation_json}"
+  else
+    send_workflow_email "[daedalus] biological validation: completed" \
+      "Biological validation passed at $(date -Is)
+Project: ${DAEDALUS_ROOT}
+Report: ${validation_json}"
+  fi
+  return "${validation_exit}"
+}
+
+run_validation_only_pipeline() {
+  echo "==> Validation-only (no Sprocket downstream modules enabled)"
+  echo "    Per-module checks follow workflow_profile run_* flags in project_parameters.Config.yaml."
+  Rscript "${SCRIPT_DIR}/estimate-daedalus-downstream-resources.R" \
+    --daedalus-root "${DAEDALUS_ROOT}" \
+    --output "${GENERATED}" \
+    "${UPDATE_FLAG[@]}"
+
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "Dry run complete (validation-only: resources refreshed)."
+    echo "Submit with: bash launch-daedalus-downstream.sh --submit"
+    echo "          or: bsub scripts/submit-daedalus-launcher.lsf"
+    return 0
+  fi
+
+  send_workflow_email "[daedalus] validation-only: started" \
+    "Daedalus validation-only launch at $(date -Is). Project: ${DAEDALUS_ROOT}"
+
+  local validation_exit=0
+  run_biological_validation_step || validation_exit=$?
+
+  if [[ "${validation_exit}" -eq 0 ]]; then
+    send_workflow_email "[daedalus] validation-only: completed" \
+      "Biological validation completed at $(date -Is). Project: ${DAEDALUS_ROOT}"
+  else
+    send_workflow_email "[daedalus] validation-only: failed" \
+      "Biological validation failed at $(date -Is). Project: ${DAEDALUS_ROOT}"
+  fi
+  exit "${validation_exit}"
+}
+
+if [[ "${VALIDATION_ONLY}" -eq 1 ]]; then
+  if [[ "${RUN_FASTQC}" == "TRUE" || "${RUN_CELLRANGER}" == "TRUE" ]]; then
+    echo "WARN: validation-only ignores preprocessing toggles (run_fastqc / run_cellranger)." >&2
+  fi
+  run_validation_only_pipeline
+fi
 
 echo "==> Using static WDL: ${WORKFLOW}"
 
@@ -236,45 +336,10 @@ fi
 
 VALIDATION_EXIT=0
 if [[ "${RUN_EXIT}" -eq 0 && "${DOWNSTREAM_ENABLED}" -eq 1 ]]; then
-  if [[ "$(daedalus_yaml_workflow_toggle run_biological_validation)" == "TRUE" ]]; then
-    echo "==> Biological validation (output consistency checks)"
-    VALIDATION_JSON="${DAEDALUS_ROOT}/out/validation/biological_validation.json"
-    send_workflow_email "[daedalus] biological validation: started" \
-      "Biological output validation started at $(date -Is)
-Project: ${DAEDALUS_ROOT}
-Report (when finished): ${VALIDATION_JSON}"
-    VALIDATION_SUBMIT="${SCRIPT_DIR}/submit-biological-validation-lsf.sh"
-    set +e
-    if command -v bsub >/dev/null 2>&1 && [[ -f "${VALIDATION_SUBMIT}" ]]; then
-      VAL_MEM_GB="$(Rscript --vanilla -e "
-        if (!requireNamespace('jsonlite', quietly = TRUE)) quit(status = 1)
-        p <- jsonlite::fromJSON('${GENERATED}')
-        cat(p\$resource_estimate\$biological_validation_memory_gb)
-      " 2>/dev/null || true)"
-      echo "  LSF resources (from estimate): ${VAL_MEM_GB:-unknown} GB"
-      bash "${VALIDATION_SUBMIT}" --daedalus-root "${DAEDALUS_ROOT}" --wait
-      VALIDATION_EXIT=$?
-    else
-      echo "WARN: bsub unavailable; running biological validation inline (needs enough RAM for Seurat RDS)." >&2
-      mkdir -p "${DAEDALUS_ROOT}/out/validation"
-      bash "${SCRIPT_DIR}/daedalus-apptainer-rscript.sh" --daedalus-root "${DAEDALUS_ROOT}" -- \
-        "${SCRIPT_DIR}/daedalus_validate_outputs.R" \
-        --daedalus-root "${DAEDALUS_ROOT}" \
-        --json "${VALIDATION_JSON}"
-      VALIDATION_EXIT=$?
-    fi
-    set -e
-    if [[ "${VALIDATION_EXIT}" -ne 0 ]]; then
-      send_workflow_email "[daedalus] biological validation: failed" \
-        "Biological validation reported errors at $(date -Is)
-Project: ${DAEDALUS_ROOT}
-Report: ${VALIDATION_JSON}"
-    else
-      send_workflow_email "[daedalus] biological validation: completed" \
-        "Biological validation passed at $(date -Is)
-Project: ${DAEDALUS_ROOT}
-Report: ${VALIDATION_JSON}"
-    fi
+  if [[ "${RUN_BIOLOGICAL_VALIDATION}" == "TRUE" ]]; then
+  set +e
+    run_biological_validation_step || VALIDATION_EXIT=$?
+  set -e
   fi
 fi
 

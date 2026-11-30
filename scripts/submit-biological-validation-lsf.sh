@@ -91,11 +91,14 @@ if ! command -v bsub >/dev/null 2>&1; then
   exit 1
 fi
 
+VAL_MEM_MB=$((VAL_MEM_GB * 1024))
+
 BSUB_OUT="$(bsub \
   -J daedalus-bio-validation \
   -q standard \
   -n "${VAL_CPU}" \
-  -R "rusage[mem=${VAL_MEM_GB}GB] span[hosts=1]" \
+  -M "${VAL_MEM_MB}" \
+  -R "rusage[mem=${VAL_MEM_MB}] span[hosts=1]" \
   -cwd "${DAEDALUS_ROOT}" \
   -oo "${LSF_OUT}" \
   -eo "${LSF_ERR}" \

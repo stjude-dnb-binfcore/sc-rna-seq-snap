@@ -41,15 +41,18 @@ bash launch-daedalus-downstream.sh
 
 Proceed to a submit path only after dry-run succeeds (and `sprocket validate` passes when Cell Ranger outputs exist).
 
+**Biological validation only** (all `run_upstream` … `run_project_updates` **false**, `run_biological_validation: true`): use the **same two steps**—dry-run refreshes validation LSF sizing; submit runs validation (heavy work is a **separate** LSF job, not inside the launcher). Set each `run_*` to **true** for modules you want checked. Dry-run needs **`module load R`** only; submit/load as below.
+
 ### Step 2 — Submit the launcher on LSF (**recommended for very long runs**)
 
-Give the **launcher + Sprocket driver** their own LSF job so they are not tied to a login-node session. Edit `#BSUB` lines in `scripts/submit-daedalus-launcher.lsf` for queue, walltime, or memory if needed.
+Give the **launcher** its own LSF job so work is not tied to a login-node session.
 
 ```bash
+module load sprocket R singularity   # validation-only: R + singularity suffice; sprocket not required
 bsub scripts/submit-daedalus-launcher.lsf
 ```
 
-Optional `bsub` overrides without editing the file, e.g. `-q long -W 120:00` or `-P myaccount` before the script path.
+The `.lsf` file requests launcher memory in **megabytes** (`#BSUB -M` / `rusage[mem=…]`). If HPCF still warns about the default **2.5 GB**, run Step 1 first, then use `bash scripts/submit-daedalus-launcher.sh` (optional wrapper that reads `launcher_memory_gb` from `inputs/generated_downstream.json`).
 
 ### Option 1 — tmux or screen (interactive HPC)
 
