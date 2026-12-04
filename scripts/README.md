@@ -51,6 +51,26 @@ bsub scripts/submit-daedalus-launcher.lsf
 
 Optional `bsub` overrides without editing the file, e.g. `-q long -W 120:00` or `-P myaccount` before the script path.
 
+Prefer **`bash scripts/submit-daedalus-launcher.sh`** when HPCF ignores `#BSUB` memory and defaults to 2.5 GB (reads `launcher_memory_gb` from `inputs/generated_downstream.json`).
+
+### Validation only (existing outputs, no Sprocket)
+
+Use this when module results are already on disk and you only want **biological output checks** (`daedalus_validate_outputs.R`)—for example after a finished downstream run, or to re-check deliverables without re-running Sprocket.
+
+1. In `project_parameters.Config.yaml`, set `workflow_profile.run_biological_validation: true`.
+2. **Dry-run** (refresh estimates; no LSF): `module load R` then `bash launch-daedalus-downstream.sh` (the launcher auto-detects validation-only from YAML) or `bash launch-daedalus-downstream.sh --validation-only`.
+3. **Submit on LSF** with memory/CPU scaled from `biological_validation_*` in `inputs/generated_downstream.json`:
+
+```bash
+module load R 
+bash scripts/submit-daedalus-validation-only.sh
+bash scripts/submit-daedalus-validation-only.sh --refresh-estimate   # dry-run estimator first
+```
+
+Logs: `daedalus-validation-only.log` / `.err` in the project root. The wrapper runs `launch-daedalus-downstream.sh --validation-only --submit`; heavy validation runs in a separate job via `submit-biological-validation-lsf.sh` (same as post-Sprocket validation). Details: `workflows/BIOLOGICAL_VALIDATION.md`.
+
+You can also use `bsub scripts/submit-daedalus-launcher.lsf` when YAML is validation-only only; `submit-daedalus-validation-only.sh` is a convenience wrapper with validation-sized `#BSUB` requests.
+
 ### Option 1 — tmux or screen (interactive HPC)
 
 Use a **named session** so the launcher keeps running after you detach. Run [Step 1](#step-1--dry-run-validate-no-lsf-submit) once (outside tmux or inside); you do **not** need to dry-run before every submit if inputs are already valid.
@@ -211,7 +231,9 @@ Regenerated on each launch:
 | `launch-daedalus-sprocket.sh` | Main orchestrator (estimate → render config → check → validate → run → resource report) |
 | `launch-daedalus-preprocessing-lsf.sh` | Optional FastQC and Cell Ranger via static LSF (`run_fastqc` / `run_cellranger`) |
 | `submit-daedalus-launcher.lsf` | LSF wrapper for long runs — [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs) |
-| `submit-biological-validation-lsf.sh` | Scaled LSF job for post-Sprocket validation (`run_biological_validation`) |
+| `submit-daedalus-launcher.sh` | Same as `.lsf` but passes `-M` / `rusage[mem=…]` in MB from `launcher_memory_gb` (when HPCF ignores `#BSUB` memory) |
+| `submit-daedalus-validation-only.sh` | LSF wrapper for [validation only](#validation-only-existing-outputs-no-sprocket)—no Sprocket; submits `launch-daedalus-downstream.sh --validation-only --submit` with `biological_validation_*` sizing |
+| `submit-biological-validation-lsf.sh` | Scaled LSF job that runs `daedalus_validate_outputs.R` (used after Sprocket or from the validation-only launcher path) |
 | `estimate-daedalus-downstream-resources.R` | Cell Ranger metrics → pre-launch YAML/JSON |
 | `render-sprocket-config.sh` | Writes `inputs/sprocket.generated.toml` |
 | `monitor-daedalus-task-emails.sh` | Per-module start/complete emails while Sprocket runs |
