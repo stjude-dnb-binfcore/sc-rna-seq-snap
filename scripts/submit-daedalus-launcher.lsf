@@ -6,6 +6,7 @@
 #
 #   module load sprocket R singularity   # on the submit host, before bsub
 #   bsub scripts/submit-daedalus-launcher.lsf
+#   bsub < scripts/submit-daedalus-launcher.lsf   # same; job cwd must be project root (#BSUB -cwd .)
 #
 # Memory: orchestration only (Sprocket driver). Post-run biological validation is submitted
 # as a separate LSF job with scaled resources (see submit-biological-validation-lsf.sh).
@@ -33,11 +34,12 @@ set -euo pipefail
 
 export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
 
+export DAEDALUS_ROOT="$(pwd)"
+# shellcheck source=scripts/daedalus-read-config.sh
+source "${DAEDALUS_ROOT}/scripts/daedalus-read-config.sh"
+
 if type module >/dev/null 2>&1; then
   module load R singularity
-  # shellcheck source=daedalus-read-config.sh
-  source "${BASH_SOURCE[0]%/*}/daedalus-read-config.sh"
-  export DAEDALUS_ROOT="$(pwd)"
   if daedalus_any_downstream_module_enabled; then
     module load sprocket
   fi
