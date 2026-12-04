@@ -2,7 +2,8 @@
 
 After a successful **Daedalus downstream** Sprocket run, the launcher can run
 `scripts/daedalus_validate_outputs.R` when `workflow_profile.run_biological_validation`
-is `true` (default).
+is `true` (same opt-in rule as other `run_*` flags; the template
+`project_parameters.Config.yaml` sets it to `true`).
 
 When enabled, `launch-daedalus-sprocket.sh` emails **`CONTACT_EMAIL`** on validation
 start, pass (`[daedalus] biological validation: completed`), or failure. The downstream

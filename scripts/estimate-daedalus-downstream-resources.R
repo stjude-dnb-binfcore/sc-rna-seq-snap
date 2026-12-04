@@ -321,7 +321,7 @@ workflow_toggles <- function(cfg) {
     run_de_go = isTRUE(wp$run_de_go %||% FALSE),
     run_rshiny = isTRUE(wp$run_rshiny %||% FALSE),
     run_project_updates = isTRUE(wp$run_project_updates %||% FALSE),
-    run_biological_validation = isTRUE(wp$run_biological_validation %||% TRUE)
+    run_biological_validation = isTRUE(wp$run_biological_validation %||% FALSE)
   )
 }
 

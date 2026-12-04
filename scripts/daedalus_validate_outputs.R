@@ -53,7 +53,7 @@ workflow_toggles <- function(cfg) {
     run_de_go = isTRUE(wp$run_de_go %||% FALSE),
     run_rshiny = isTRUE(wp$run_rshiny %||% FALSE),
     run_project_updates = isTRUE(wp$run_project_updates %||% FALSE),
-    run_biological_validation = isTRUE(wp$run_biological_validation %||% TRUE)
+    run_biological_validation = isTRUE(wp$run_biological_validation %||% FALSE)
   )
 }
 
@@ -458,7 +458,7 @@ main <- function() {
   toggles <- workflow_toggles(cfg)
 
   if (!isTRUE(toggles$run_biological_validation)) {
-    cat("Biological validation disabled (workflow_profile.run_biological_validation: false)\n")
+    cat("Biological validation disabled (workflow_profile.run_biological_validation is not true)\n")
     quit(status = 0)
   }
 
