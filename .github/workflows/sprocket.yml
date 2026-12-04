@@ -27,6 +27,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  SPROCKET_VERSION: 0.34.1
 jobs:
   format:
     runs-on: ubuntu-latest
@@ -37,6 +39,7 @@ jobs:
       - name: Install Sprocket
         uses: stjude-rust-labs/setup-sprocket@v1.0.1
         with:
+          version: ${{ env.SPROCKET_VERSION }}
           github-token: ${{ github.token }}
       - name: Check formatting
         run: sprocket format check workflows tasks
@@ -49,6 +52,7 @@ jobs:
       - name: Install Sprocket
         uses: stjude-rust-labs/setup-sprocket@v1.0.1
         with:
+          version: ${{ env.SPROCKET_VERSION }}
           github-token: ${{ github.token }}
       - name: Check WDL
         run: sprocket check workflows tasks
@@ -63,6 +67,7 @@ jobs:
       - name: Install Sprocket
         uses: stjude-rust-labs/setup-sprocket@v1.0.1
         with:
+          version: ${{ env.SPROCKET_VERSION }}
           github-token: ${{ github.token }}
       - name: Pull test container
         run: docker pull rocker/r-ver:4.4.0
@@ -81,12 +86,14 @@ jobs:
       - name: Install Sprocket
         uses: stjude-rust-labs/setup-sprocket@v1.0.1
         with:
+          version: ${{ env.SPROCKET_VERSION }}
           github-token: ${{ github.token }}
       - name: Generate WDL documentation
         run: >-
           sprocket dev doc .
           --output _site
           --overwrite
+          --index-page docs/wdl-index.md
           --github-url https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap-daedalus
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
