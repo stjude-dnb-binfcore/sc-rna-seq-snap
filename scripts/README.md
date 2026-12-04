@@ -46,7 +46,7 @@ Proceed to a submit path only after dry-run succeeds (and `sprocket validate` pa
 Give the **launcher + Sprocket driver** their own LSF job so they are not tied to a login-node session. From the **project root**, use stdin redirection so LSF applies the `#BSUB` lines in `scripts/submit-daedalus-launcher.lsf` (on HPCF, `bsub path/to/script` without `<` often ignores those lines).
 
 ```bash
-module load sprocket R singularity
+module load sprocket R 
 bsub < scripts/submit-daedalus-launcher.lsf
 ```
 
