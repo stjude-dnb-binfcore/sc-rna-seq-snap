@@ -1,29 +1,31 @@
 #!/bin/bash
-# Submit the Daedalus downstream launcher (Sprocket driver) as its own LSF job so
-# orchestration is not tied to a login-node session.
+# LSF job: Daedalus launcher (Sprocket driver + orchestration). Not tied to a login session.
 #
-# Usage (from the daedalus project root — directory with launch-daedalus-downstream.sh):
+# Submit from the project root (directory that contains launch-daedalus-downstream.sh):
 #
-#   module load sprocket R singularity   # on the submit host, before bsub
-#   bsub scripts/submit-daedalus-launcher.lsf
-#   bsub < scripts/submit-daedalus-launcher.lsf   # same; job cwd must be project root (#BSUB -cwd .)
+#   cd /path/to/sc-rna-seq-snap-daedalus
+#   module load sprocket R singularity   # on the submit host
+#   bsub < scripts/submit-daedalus-launcher.lsf
 #
-# Memory: orchestration only (Sprocket driver). Post-run biological validation is submitted
-# as a separate LSF job with scaled resources (see submit-biological-validation-lsf.sh).
-# Full pipeline or validation-only: same job (launch-daedalus-downstream.sh --submit).
-# Validation-only is detected when only run_biological_validation is true in YAML.
+# On St. Jude HPCF, use stdin redirection (`bsub < …`) so LSF reads the #BSUB lines below.
+# `bsub scripts/submit-daedalus-launcher.lsf` (no `<`) often ignores embedded #BSUB options.
 #
-# If HPCF ignores #BSUB memory and defaults to 2.5 GB, use:
-#   bash scripts/submit-daedalus-launcher.sh
+# Optional overrides before `<` (still from project root), e.g.:
+#   bsub -q long -W 120:00 -P myaccount < scripts/submit-daedalus-launcher.lsf
 #
-# Logs: daedalus-launch.log / daedalus-launch.err in the project root (-cwd .).
+# After Step 1 dry-run, you may align #BSUB -M / rusage[mem=…] with launcher_memory_gb in
+# inputs/generated_downstream.json (value is GB; LSF -M uses megabytes: GB × 1024).
+#
+# Same script for full downstream and validation-only (YAML auto-detect). Heavy biological
+# validation runs in a separate LSF job (submit-biological-validation-lsf.sh).
+#
+# Logs: daedalus-launch.log / daedalus-launch.err (-cwd .).
 # Monitor: bjobs -J daedalus-launcher && tail -f daedalus-launch.log
 
 #BSUB -J daedalus-launcher
 #BSUB -q standard
 #BSUB -n 1
 #BSUB -W 72:00
-# HPCF: use megabytes (not GB suffix) or submit via scripts/submit-daedalus-launcher.sh
 #BSUB -M 10240
 #BSUB -R "rusage[mem=10240] span[hosts=1]"
 #BSUB -cwd "."
@@ -54,7 +56,7 @@ fi
 
 if [[ ! -f launch-daedalus-downstream.sh ]]; then
   echo "ERROR: launch-daedalus-downstream.sh not found in job cwd: $(pwd)" >&2
-  echo "Submit from the daedalus project root (bsub scripts/submit-daedalus-launcher.lsf)." >&2
+  echo "Submit from the project root: bsub < scripts/submit-daedalus-launcher.lsf" >&2
   exit 1
 fi
 

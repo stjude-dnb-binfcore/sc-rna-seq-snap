@@ -32,8 +32,8 @@ you want checked.
 module load R                    # dry-run
 bash launch-daedalus-downstream.sh
 
-module load R singularity        # submit (add sprocket if you run full pipeline later)
-bsub scripts/submit-daedalus-launcher.lsf
+module load R singularity        # submit from project root (sprocket not required for validation-only YAML)
+bsub < scripts/submit-daedalus-launcher.lsf
 ```
 
 The launcher auto-detects validation-only from YAML (no extra flags). Validation runs in its

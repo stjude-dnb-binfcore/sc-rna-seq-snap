@@ -168,7 +168,7 @@ run_validation_only_pipeline() {
   if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "Dry run complete (validation-only: resources refreshed)."
     echo "Submit with: bash launch-daedalus-downstream.sh --submit"
-    echo "          or: bsub scripts/submit-daedalus-launcher.lsf"
+    echo "          or: bsub < scripts/submit-daedalus-launcher.lsf"
     return 0
   fi
 

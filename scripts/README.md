@@ -43,33 +43,21 @@ Proceed to a submit path only after dry-run succeeds (and `sprocket validate` pa
 
 ### Step 2 — Submit the launcher on LSF (**recommended for very long runs**)
 
-Give the **launcher + Sprocket driver** their own LSF job so they are not tied to a login-node session. Edit `#BSUB` lines in `scripts/submit-daedalus-launcher.lsf` for queue, walltime, or memory if needed.
+Give the **launcher + Sprocket driver** their own LSF job so they are not tied to a login-node session. From the **project root**, use stdin redirection so LSF applies the `#BSUB` lines in `scripts/submit-daedalus-launcher.lsf` (on HPCF, `bsub path/to/script` without `<` often ignores those lines).
 
 ```bash
-bsub scripts/submit-daedalus-launcher.lsf
+module load sprocket R singularity
+bsub < scripts/submit-daedalus-launcher.lsf
 ```
 
-Optional `bsub` overrides without editing the file, e.g. `-q long -W 120:00` or `-P myaccount` before the script path.
+Optional queue/account/walltime without editing the file: `bsub -q long -W 120:00 -P myaccount < scripts/submit-daedalus-launcher.lsf`.
 
-Prefer **`bash scripts/submit-daedalus-launcher.sh`** when HPCF ignores `#BSUB` memory and defaults to 2.5 GB (reads `launcher_memory_gb` from `inputs/generated_downstream.json`).
+After [Step 1](#step-1--dry-run-validate-no-lsf-submit), you can set `#BSUB -M` and `rusage[mem=…]` in that file to `launcher_memory_gb × 1024` from `inputs/generated_downstream.json` (megabytes). Same submit command for **validation-only** when YAML has only `run_biological_validation` enabled among downstream modules; see `workflows/BIOLOGICAL_VALIDATION.md`.
 
-### Validation only (existing outputs, no Sprocket)
 
-Use this when module results are already on disk and you only want **biological output checks** (`daedalus_validate_outputs.R`)—for example after a finished downstream run, or to re-check deliverables without re-running Sprocket.
+## How to run - alternatives and only for short runs
 
-1. In `project_parameters.Config.yaml`, set `workflow_profile.run_biological_validation: true`.
-2. **Dry-run** (refresh estimates; no LSF): `module load R` then `bash launch-daedalus-downstream.sh` (the launcher auto-detects validation-only from YAML) or `bash launch-daedalus-downstream.sh --validation-only`.
-3. **Submit on LSF** with memory/CPU scaled from `biological_validation_*` in `inputs/generated_downstream.json`:
-
-```bash
-module load R 
-bash scripts/submit-daedalus-validation-only.sh
-bash scripts/submit-daedalus-validation-only.sh --refresh-estimate   # dry-run estimator first
-```
-
-Logs: `daedalus-validation-only.log` / `.err` in the project root. The wrapper runs `launch-daedalus-downstream.sh --validation-only --submit`; heavy validation runs in a separate job via `submit-biological-validation-lsf.sh` (same as post-Sprocket validation). Details: `workflows/BIOLOGICAL_VALIDATION.md`.
-
-You can also use `bsub scripts/submit-daedalus-launcher.lsf` when YAML is validation-only only; `submit-daedalus-validation-only.sh` is a convenience wrapper with validation-sized `#BSUB` requests.
+Below are additional options for launching the pipeline with the `Sprocket` approach. These options are only recommended for short runs.
 
 ### Option 1 — tmux or screen (interactive HPC)
 
@@ -93,7 +81,8 @@ You should see `[daedalus] Daedalus downstream: submitted` in the scrollback. Pe
 
 ### Option 2 — nohup (background log file)
 
-Same as tmux for surviving logout, but easier to lose track of the launcher PID. Prefer tmux or [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs) unless you already use nohup routinely.
+Same as tmux, this option will survive logout. However, it can be easier to lose track of the launcher PID. The tmux or [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs) approaches are recommended, unless you already use nohup routinely.
+
 
 ```bash
 nohup bash launch-daedalus-downstream.sh --submit > daedalus-launch.log 2>&1 &
@@ -112,7 +101,7 @@ Do **not** treat this as fire-and-forget: if the launcher PID disappears while `
 
 Sprocket submits each module to LSF and waits for the workflow graph to finish. If the **driver** exits early (login-node limits, OOM, killed shell, lost session), LSF jobs can still **succeed** while the pipeline **never schedules the next module**, module/workflow **emails stop**, and resource collection may not run. That is an **environment + launch** issue, not failed R analysis.
 
-**`tmux` / `nohup`** only protect you from **logging out** of SSH. They do **not** guarantee the login node will keep `sprocket run` alive for a full day. For long runs, prefer **[Step 2 (LSF)](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs)** or **Option 1 (tmux)** for visibility.
+**`tmux` / `nohup`** only protect you from **logging out** of SSH. They do **not** guarantee the login node will keep `sprocket run` alive for a full day. For long runs, prefer **[Step 2 (LSF)](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs)**or **[Option 1 (tmux)](#option-1--tmux-or-screen-interactive-hpc)** for visibility.
 
 ### Monitoring (any submit path)
 
@@ -230,10 +219,8 @@ Regenerated on each launch:
 |--------|---------|
 | `launch-daedalus-sprocket.sh` | Main orchestrator (estimate → render config → check → validate → run → resource report) |
 | `launch-daedalus-preprocessing-lsf.sh` | Optional FastQC and Cell Ranger via static LSF (`run_fastqc` / `run_cellranger`) |
-| `submit-daedalus-launcher.lsf` | LSF wrapper for long runs — [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs) |
-| `submit-daedalus-launcher.sh` | Same as `.lsf` but passes `-M` / `rusage[mem=…]` in MB from `launcher_memory_gb` (when HPCF ignores `#BSUB` memory) |
-| `submit-daedalus-validation-only.sh` | LSF wrapper for [validation only](#validation-only-existing-outputs-no-sprocket)—no Sprocket; submits `launch-daedalus-downstream.sh --validation-only --submit` with `biological_validation_*` sizing |
-| `submit-biological-validation-lsf.sh` | Scaled LSF job that runs `daedalus_validate_outputs.R` (used after Sprocket or from the validation-only launcher path) |
+| `submit-daedalus-launcher.lsf` | LSF launcher job — [Step 2](#step-2--submit-the-launcher-on-lsf-recommended-for-very-long-runs); submit with `bsub < scripts/submit-daedalus-launcher.lsf` from project root |
+| `submit-biological-validation-lsf.sh` | Scaled LSF job for post-Sprocket validation (`run_biological_validation`) |
 | `estimate-daedalus-downstream-resources.R` | Cell Ranger metrics → pre-launch YAML/JSON |
 | `render-sprocket-config.sh` | Writes `inputs/sprocket.generated.toml` |
 | `monitor-daedalus-task-emails.sh` | Per-module start/complete emails while Sprocket runs |
@@ -296,7 +283,8 @@ After a Sprocket run, workflow outputs include `*_results` paths pointing at eac
 | Issue | Fix |
 |-------|-----|
 | `sprocket not found` | `module load sprocket` on an HPC node |
-| `singularity: command not found` inside task | `module load singularity` before launch. Tasks must not call `singularity exec` manually—Sprocket wraps commands via `runtime.container`. |
+| Missing Cell Ranger metrics | Complete Cell Ranger or run `Rscript scripts/estimate-daedalus-downstream-resources.R --daedalus-root . --output inputs/generated_downstream.json --estimated-cells-per-sample <count>` |
+| Container pull fails / `repository name must be lowercase` | Local `.sif` paths use `file://` in `sprocket_inputs.json` (auto-added). Re-run the launcher to regenerate inputs. |
 | Missing Cell Ranger metrics | Complete Cell Ranger or run `Rscript scripts/estimate-daedalus-downstream-resources.R --daedalus-root . --output inputs/generated_downstream.json --estimated-cells-per-sample <count>` |
 | Container pull fails / `repository name must be lowercase` | Local `.sif` paths use `file://` in `sprocket_inputs.json` (auto-added). Re-run the launcher to regenerate inputs. |
 | Wrong modules running | Edit `workflow_profile` in `project_parameters.Config.yaml`, then re-launch |
@@ -328,7 +316,7 @@ For the Sprocket/WDL downstream path, LSF CPU/memory flow from `estimate_downstr
 | Piece | Role |
 |-------|------|
 | **Daedalus** | Pipeline + YAML + `analyses/` + scaling rules |
-| **WDL** | Step order (DAG), dependencies, and LSF request inputs: CPU, memory, container image, sometimes `future_globals_gib` |
+| **WDL** | Workflow execution order, task dependencies, dependencies, and LSF request inputs: CPU, memory, container image, as needed `future_globals_gib` |
 | **Sprocket** | Schedules WDL on LSF/Apptainer; does not choose resources itself |
 
 Workflow structure lives in `workflows/daedalus_from_cellranger.wdl` and `tasks/post_cellranger_required.wdl` / `tasks/post_cellranger_optional.wdl`.
