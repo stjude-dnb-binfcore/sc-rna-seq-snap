@@ -13,6 +13,9 @@ set -euo pipefail
 # Usage (from this directory):
 #   bash launch-daedalus-downstream.sh              # dry-run: validate static WDL + refresh YAML/inputs
 #   bash launch-daedalus-downstream.sh --submit     # submit preprocessing (if enabled) then Sprocket
+#   With only workflow_profile.run_biological_validation: true (other run_* false), the same
+#   commands above run validation only—no extra flags. Optional: --validation-only to skip Sprocket
+#   even when other modules are enabled in YAML.
 #
 # What happens automatically:
 #   0. If workflow_profile.run_fastqc / run_cellranger: submit static LSF jobs
@@ -33,6 +36,7 @@ EXTRA=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --submit) SUBMIT=1; shift ;;
+    --validation-only) EXTRA+=(--validation-only); shift ;;
     --dry-run) EXTRA+=(--dry-run); shift ;;
     -h|--help)
       sed -n '2,22p' "$0" | sed 's/^# \?//'

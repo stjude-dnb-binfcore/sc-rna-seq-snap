@@ -68,6 +68,15 @@ daedalus_yaml_workflow_toggle() {
   "
 }
 
+# run_biological_validation only (no upstream/integrative/... Sprocket modules).
+daedalus_validation_only_mode() {
+  local val
+  val="$(daedalus_yaml_workflow_toggle run_biological_validation)"
+  [[ "${val}" == "TRUE" ]] || return 1
+  daedalus_any_downstream_module_enabled && return 1
+  return 0
+}
+
 # Any downstream module enabled for WDL/Sprocket (upstream onwards).
 daedalus_any_downstream_module_enabled() {
   local key val

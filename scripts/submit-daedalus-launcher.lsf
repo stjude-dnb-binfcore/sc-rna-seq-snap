@@ -1,0 +1,63 @@
+#!/bin/bash
+# LSF job: Daedalus launcher (Sprocket driver + orchestration). Not tied to a login session.
+#
+# Submit from the project root (directory that contains launch-daedalus-downstream.sh):
+#
+#   cd /path/to/sc-rna-seq-snap-daedalus
+#   module load sprocket R singularity   # on the submit host
+#   bsub < scripts/submit-daedalus-launcher.lsf
+#
+# On St. Jude HPCF, use stdin redirection (`bsub < …`) so LSF reads the #BSUB lines below.
+# `bsub scripts/submit-daedalus-launcher.lsf` (no `<`) often ignores embedded #BSUB options.
+#
+# Optional overrides before `<` (still from project root), e.g.:
+#   bsub -q long -W 120:00 -P myaccount < scripts/submit-daedalus-launcher.lsf
+#
+# After Step 1 dry-run, you may align #BSUB -M / rusage[mem=…] with launcher_memory_gb in
+# inputs/generated_downstream.json (value is GB; LSF -M uses megabytes: GB × 1024).
+#
+# Same script for full downstream and validation-only (YAML auto-detect). Heavy biological
+# validation runs in a separate LSF job (submit-biological-validation-lsf.sh).
+#
+# Logs: daedalus-launch.log / daedalus-launch.err (-cwd .).
+# Monitor: bjobs -J daedalus-launcher && tail -f daedalus-launch.log
+
+#BSUB -J daedalus-launcher
+#BSUB -q standard
+#BSUB -n 1
+#BSUB -W 72:00
+#BSUB -M 10240
+#BSUB -R "rusage[mem=10240] span[hosts=1]"
+#BSUB -cwd "."
+#BSUB -oo daedalus-launch.log
+#BSUB -eo daedalus-launch.err
+
+set -euo pipefail
+
+export PATH="/usr/bin:/bin:/usr/local/bin:${PATH:-}"
+
+export DAEDALUS_ROOT="$(pwd)"
+# shellcheck source=scripts/daedalus-read-config.sh
+source "${DAEDALUS_ROOT}/scripts/daedalus-read-config.sh"
+
+if type module >/dev/null 2>&1; then
+  module load R singularity
+  if daedalus_any_downstream_module_enabled; then
+    module load sprocket
+  fi
+fi
+
+if daedalus_any_downstream_module_enabled 2>/dev/null; then
+  if ! command -v sprocket >/dev/null 2>&1; then
+    echo "ERROR: sprocket not found (downstream modules enabled). module load sprocket" >&2
+    exit 1
+  fi
+fi
+
+if [[ ! -f launch-daedalus-downstream.sh ]]; then
+  echo "ERROR: launch-daedalus-downstream.sh not found in job cwd: $(pwd)" >&2
+  echo "Submit from the project root: bsub < scripts/submit-daedalus-launcher.lsf" >&2
+  exit 1
+fi
+
+exec bash launch-daedalus-downstream.sh --submit

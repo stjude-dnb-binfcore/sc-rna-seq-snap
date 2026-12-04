@@ -2,7 +2,8 @@
 
 After a successful **Daedalus downstream** Sprocket run, the launcher can run
 `scripts/daedalus_validate_outputs.R` when `workflow_profile.run_biological_validation`
-is `true` (default).
+is `true` (same opt-in rule as other `run_*` flags; the template
+`project_parameters.Config.yaml` sets it to `true`).
 
 When enabled, `launch-daedalus-sprocket.sh` emails **`CONTACT_EMAIL`** on validation
 start, pass (`[daedalus] biological validation: completed`), or failure. The downstream
@@ -20,6 +21,26 @@ start, pass (`[daedalus] biological validation: completed`), or failure. The dow
 | Cell types deliverable | `run_cell_types` | Seurat RDS at `cell-types-annotation/results/<annotations_dir_rshiny_app>/<annotations_filename_rshiny_app>` (same keys as the R Shiny app) |
 
 Warnings (e.g. aggressive filtering) do not fail the run unless you pass `--strict`.
+
+## Validation-only (same launcher as the full pipeline)
+
+After outputs exist, set `run_upstream` … `run_project_updates` to **`false`**, keep
+**`run_biological_validation: true`**, and turn **`true`** only on `run_*` flags for modules
+you want checked.
+
+```bash
+module load R                    # dry-run
+bash launch-daedalus-downstream.sh
+
+module load R singularity        # submit from project root (sprocket not required for validation-only YAML)
+bsub < scripts/submit-daedalus-launcher.lsf
+```
+
+The launcher auto-detects validation-only from YAML (no extra flags). Validation runs in its
+own LSF job sized from `biological_validation_*` in `inputs/generated_downstream.json`.
+
+Optional: `bash launch-daedalus-downstream.sh --validation-only` skips Sprocket even when other
+`run_*` toggles are still `true` in YAML.
 
 ## Manual run
 
@@ -53,9 +74,18 @@ checks and file-existence checks, but **skips** steps that load Seurat objects (
 and integrated **`ncol`**, cluster metadata, cross-step cell counts).
 
 When **Seurat** or **SeuratObject** is installed, the script **loads** upstream,
-integrative, cluster, and cell-type RDS files. Use an **interactive node** (or
-`daedalus-apptainer-rscript.sh` as above) with **enough memory for the largest
-object**—avoid login nodes for full validation.
+integrative, cluster, and cell-type RDS files.
+
+### LSF resources (automatic)
+
+With `workflow_profile.run_biological_validation: true`, `scripts/estimate-daedalus-downstream-resources.R`
+scales **`biological_validation_cpu`** / **`biological_validation_memory_gb`** from sample
+and cell counts (same baseline as other modules: 8 × 50k cells). After Sprocket finishes,
+`launch-daedalus-sprocket.sh` submits **`scripts/submit-biological-validation-lsf.sh`**
+so validation does not run inside the lightweight launcher job.
+
+Manual run on an interactive node: use at least the estimated
+`biological_validation_memory_gb` from `inputs/generated_downstream.json` (`resource_estimate`).
 
 ## Disable
 

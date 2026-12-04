@@ -61,6 +61,9 @@ struct DownstreamResources {
         rshiny_memory_gb: "Memory request in GB for R Shiny app packaging."
         project_updates_cpu: "CPU cores for project report generation."
         project_updates_memory_gb: "Memory request in GB for project report generation."
+        biological_validation_cpu: "CPU cores for post-run biological output validation (launcher step)."
+        biological_validation_memory_gb: "Memory request in GB for biological validation (Seurat RDS loads)."
+        launcher_memory_gb: "Memory request in GB for the Sprocket driver / launcher LSF job."
     }
 
     Int upstream_cpu
@@ -86,4 +89,7 @@ struct DownstreamResources {
     Int rshiny_memory_gb
     Int project_updates_cpu
     Int project_updates_memory_gb
+    Int biological_validation_cpu
+    Int biological_validation_memory_gb
+    Int launcher_memory_gb
 }

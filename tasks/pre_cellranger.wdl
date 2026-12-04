@@ -283,7 +283,10 @@ task estimate_downstream_resources {
           rshiny_cpu = 4L,
           rshiny_memory_gb = 30L,
           project_updates_cpu = 1L,
-          project_updates_memory_gb = as.integer(ceiling(4L * 1.2))
+          project_updates_memory_gb = as.integer(ceiling(4L * 1.2)),
+          biological_validation_cpu = 2L,
+          biological_validation_memory_gb = as.integer(ceiling((24L + 16L * (cell_scale - 1L)) * 1.2)),
+          launcher_memory_gb = as.integer(ceiling(8L * 1.2))
         )
 
         entries <- sprintf('  "%s": %d', names(resources), resources)

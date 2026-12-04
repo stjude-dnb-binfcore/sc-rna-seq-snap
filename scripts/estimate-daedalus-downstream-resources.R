@@ -115,6 +115,9 @@ apply_resource_profile <- function(cfg, res, cellranger = NULL) {
     cfg$resource_profile$cellranger_total_cells <- cellranger$total_cells
     cfg$resource_profile$cellranger_max_cells_per_sample <- cellranger$estimated_cells_per_sample_max
   }
+  cfg$resource_profile$biological_validation_cpu <- res$biological_validation_cpu
+  cfg$resource_profile$biological_validation_memory_gb <- res$biological_validation_memory_gb
+  cfg$resource_profile$launcher_memory_gb <- res$launcher_memory_gb
   cfg$future_globals_value_upstream <- res$upstream_future_globals_gib
   cfg$future_globals_value_integrative <- res$integrative_future_globals_gib
   cfg$future_globals_value_clustering <- res$cluster_future_globals_gib
@@ -317,7 +320,8 @@ workflow_toggles <- function(cfg) {
     run_clone_phylogeny = isTRUE(wp$run_clone_phylogeny %||% FALSE),
     run_de_go = isTRUE(wp$run_de_go %||% FALSE),
     run_rshiny = isTRUE(wp$run_rshiny %||% FALSE),
-    run_project_updates = isTRUE(wp$run_project_updates %||% FALSE)
+    run_project_updates = isTRUE(wp$run_project_updates %||% FALSE),
+    run_biological_validation = isTRUE(wp$run_biological_validation %||% FALSE)
   )
 }
 
@@ -331,7 +335,8 @@ WORKFLOW_MODULE_RESOURCES <- list(
   list(toggle = "run_clone_phylogeny", label = "clone_phylogeny", future = FALSE),
   list(toggle = "run_de_go", label = "de_go", future = TRUE),
   list(toggle = "run_rshiny", label = "rshiny", future = FALSE),
-  list(toggle = "run_project_updates", label = "project_updates", future = FALSE)
+  list(toggle = "run_project_updates", label = "project_updates", future = FALSE),
+  list(toggle = "run_biological_validation", label = "biological_validation", future = FALSE)
 )
 
 print_workflow_profile_preprocessing <- function(toggles) {
@@ -416,7 +421,12 @@ compute_resources <- function(num_samples, estimated_cells_per_sample, total_cel
     rshiny_cpu = 4L,
     rshiny_memory_gb = 30L,
     project_updates_cpu = 1L,
-    project_updates_memory_gb = 4L
+    project_updates_memory_gb = 4L,
+    # Post-Sprocket validation loads Seurat RDS objects in Apptainer (peak ~ largest object in RAM).
+    biological_validation_cpu = 2L,
+    biological_validation_memory_gb = 24L + (cell_scale - 1L) * 16L,
+    # Sprocket driver / launcher orchestration only (validation is a separate LSF job when bsub is available).
+    launcher_memory_gb = 8L
   )
 
   for (key in grep("_memory_gb$", names(res), value = TRUE)) {
