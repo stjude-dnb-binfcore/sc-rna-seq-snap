@@ -1,11 +1,21 @@
+[!IMPORTANT] Legacy SNAP (Beta)
+
+This repository contains the beta implementation of SNAP, with the latest release being v1.0.0-beta.10. For more information, see [Releases](https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap/releases/).
+
+This repository is being archived and will no longer receive active development or maintenance.
+
+Future development, including integration with the Daedalus workflow orchestration framework, will continue in [sc-snap](https://github.com/stjude-dnb-binfcore/sc-snap).
+
+---
+
 <p align="center";">
   <img src="figures/img/SCRNA_Logo_Primary.png" alt="ScRNASeqSnap repository logo" width="560px" />
 </p>
 <p align="center";">
-  <a href="https://www.repostatus.org/#active">
-    <img src="https://www.repostatus.org/badges/latest/active.svg?style=for-the-badge" alt="The project has reached a stable, usable state and is being actively developed." />
+  <a href="https://www.repostatus.org/#moved">
+    <img src="https://www.repostatus.org/badges/latest/moved.svg?style=for-the-badge" alt="Project development has moved to a new repository." />
   </a>
-  <a href="https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap">
+  <a href="https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap/releases">
     <img src="https://img.shields.io/badge/version-1.0.0.beta.10-brightgreen" alt="Version" />
   </a>
 </p>
