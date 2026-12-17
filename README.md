@@ -1,10 +1,8 @@
-[!IMPORTANT] Legacy SNAP (Beta)
-
-This repository contains the beta implementation of SNAP, with the latest release being v1.0.0-beta.10. For more information, see [Releases](https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap/releases/).
-
-This repository is being archived and will no longer receive active development or maintenance.
-
-Future development, including integration with the Daedalus workflow orchestration framework, will continue in [sc-snap](https://github.com/stjude-dnb-binfcore/sc-snap).
+> [!IMPORTANT] 
+> **Legacy SNAP (Beta)**.
+> This repository contains the beta implementation of SNAP, with the latest release being v1.0.0-beta.10. For more information, see [Releases](https://github.com/stjude-dnb-binfcore/sc-rna-seq-snap/releases/).
+> This repository is being archived and will no longer receive active development or maintenance.
+> Future development, including integration with the Daedalus workflow orchestration framework, will continue in [sc-snap](https://github.com/stjude-dnb-binfcore/sc-snap).
 
 ---
 
